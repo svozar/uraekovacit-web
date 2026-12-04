@@ -689,9 +689,9 @@ class TestJavaScriptUnitBehavior(unittest.TestCase):
             setLanguage("it", { updateUrl: true, recordUsage: true, isManual: true });
             assertEq(localStorage.getItem("preferredLanguage"), "it", "Manual choice persisted");
             assertEq(
-                __gtagCalls.some(c => c[0] === "event" && c[1] === "language_select" && c[2].language === "it" && c[2].previous_language === "sq"),
+                __gtagCalls.some(c => c[0] === "event" && c[1] === "language_select" && c[2].site_language === "it" && c[2].language === undefined && c[2].previous_language === "sq"),
                 true,
-                "Manual dropdown click fires language_select with previous_language"
+                "Manual dropdown click fires language_select with non-reserved site_language and previous_language"
             );
             assertEq(
                 waLink.href.includes(encodeURIComponent(WHATSAPP_MESSAGES.it.restaurant)),
