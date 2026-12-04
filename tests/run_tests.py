@@ -476,6 +476,18 @@ class TestLocalizationIntegrity(unittest.TestCase):
             f"[data-translate] elements must not wrap child HTML tags (innerHTML swap clobbers icons/links): {self.dom.translate_with_child_tags}",
         )
 
+    def test_all_guest_testimonial_blockquotes_have_data_translate(self) -> None:
+        blockquotes = [el for el in self.dom.elements if el["tag"] == "blockquote"]
+        self.assertGreaterEqual(len(blockquotes), 6, "Expected at least 6 guest testimonial blockquotes")
+        untranslated = [
+            el["line"] for el in blockquotes if not el["attrs"].get("data-translate")
+        ]
+        self.assertEqual(
+            untranslated,
+            [],
+            f"Found <blockquote> elements missing data-translate on lines: {untranslated}",
+        )
+
     def test_all_html_keys_translated_and_dropdown_synced(self) -> None:
         keys_json = json.dumps(self.translate_keys)
         dropdown_json = json.dumps(self.dropdown_langs)
