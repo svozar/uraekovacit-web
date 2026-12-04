@@ -131,7 +131,7 @@ function updateLanguageUrl(lang) {
 function trackEvent(eventName, params = {}) {
     if (typeof window.gtag === 'function') {
         window.gtag('event', eventName, {
-            language: document.documentElement.lang || 'en',
+            site_language: document.documentElement.lang || 'en',
             ...params
         });
     }
@@ -159,7 +159,7 @@ function recordLanguageUsage(lang, previousLang = null, isManual = false) {
 
     if (isManual && lang !== previousLang) {
         trackEvent('language_select', {
-            language: lang,
+            site_language: lang,
             previous_language: previousLang || 'en'
         });
     }
