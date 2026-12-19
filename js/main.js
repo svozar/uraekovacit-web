@@ -2,14 +2,39 @@ import { translations } from './translations.js';
 
 const supportedLangs = ['en', ...Object.keys(translations)];
 const englishText = new WeakMap();
+let englishTitle = '';
 const PREFERRED_LANG_STORAGE_KEY = 'preferredLanguage';
 const ALBANIAN_REGION_CODES = new Set(['AL', 'XK']);
 const ALBANIAN_TIMEZONES = new Set(['Europe/Tirane']);
 
 function captureEnglishText() {
+    const preRenderedStrings = (typeof window !== 'undefined' && window.__EN_STRINGS__ && typeof window.__EN_STRINGS__ === 'object')
+        ? window.__EN_STRINGS__
+        : null;
+    englishTitle = (typeof window !== 'undefined' && typeof window.__EN_TITLE__ === 'string' && window.__EN_TITLE__)
+        ? window.__EN_TITLE__
+        : (document.title || '');
+
     document.querySelectorAll('[data-translate]').forEach(el => {
-        englishText.set(el, el.innerHTML);
+        const key = el.getAttribute('data-translate');
+        if (preRenderedStrings && key && Object.prototype.hasOwnProperty.call(preRenderedStrings, key)) {
+            englishText.set(el, preRenderedStrings[key]);
+        } else {
+            englishText.set(el, el.innerHTML);
+        }
     });
+}
+
+export function getPathLanguage(pathname = window.location.pathname) {
+    if (typeof pathname !== 'string' || !pathname) {
+        return null;
+    }
+    const match = pathname.match(/^\/([a-z]{2})(?:\/(?:index\.html)?)?$/i);
+    if (!match) {
+        return null;
+    }
+    const lang = match[1].toLowerCase();
+    return lang !== 'en' && supportedLangs.includes(lang) ? lang : null;
 }
 
 function getUrlLanguage() {
@@ -27,7 +52,7 @@ function getUrlLanguage() {
         }
     }
 
-    return null;
+    return getPathLanguage();
 }
 
 function parseLocaleTag(tag) {
@@ -123,6 +148,14 @@ export function detectPreferredLanguage({
 
 function updateLanguageUrl(lang) {
     const params = new URLSearchParams(window.location.search);
+    if (getPathLanguage() !== null) {
+        params.delete('lang');
+        const targetPath = lang === 'en' ? '/' : `/${lang}/`;
+        const query = params.toString();
+        const newUrl = `${targetPath}${query ? `?${query}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', newUrl);
+        return;
+    }
     params.set('lang', lang);
     const newUrl = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
     window.history.replaceState({}, '', newUrl);
@@ -255,6 +288,13 @@ function setLanguage(lang, options = {}) {
 
     const previousLang = document.documentElement.lang || 'en';
     document.documentElement.lang = lang;
+    if (lang === 'en') {
+        if (englishTitle) {
+            document.title = englishTitle;
+        }
+    } else if (translations[lang]?.meta_title) {
+        document.title = translations[lang].meta_title;
+    }
     const translatableElements = document.querySelectorAll('[data-translate]');
 
     translatableElements.forEach(el => {
@@ -470,7 +510,9 @@ function initGallery() {
                 images.push(thumb.src);
             }
             const cardHeading = thumb.closest('.card')?.querySelector('h3')?.textContent?.trim() || '';
-            const galleryId = thumb.getAttribute('data-gallery-id') || thumb.getAttribute('src') || 'unknown';
+            const galleryId = thumb.getAttribute('data-gallery-id')
+                || (thumb.getAttribute('src') || '').replace(/^\//, '')
+                || 'unknown';
             trackEvent('room_gallery_open', {
                 gallery_id: galleryId,
                 photo_count: images.length
