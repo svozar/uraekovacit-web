@@ -12,7 +12,8 @@ This website is a collection of files that are published automatically from this
 ## Where to Find Things
 
 - `index.html`: the English page content, room descriptions, contact details, SEO text, and image filenames.
-- `js/translations.js`: Albanian, German, French, and Greek translations.
+- `js/translations.js`: Albanian (`sq`), German (`de`), French (`fr`), Greek (`el`), and Italian (`it`) translations and localized SEO metadata (`meta_title`, `meta_description`).
+- `scripts/build_localized_pages.py`: generates the static SEO entry pages (`sq/`, `de/`, `fr/`, `el/`, `it/`) and multilingual `sitemap.xml` directly from `index.html` and `js/translations.js`.
 - `css/styles.css`: colors, fonts, spacing, buttons, and other visual styling.
 - `img/`: website images.
 - `docs/`: documents linked from the website, such as the restaurant menu.
@@ -48,6 +49,7 @@ Translations are stored in `js/translations.js`. The language sections are named
 - `de`: German
 - `fr`: French
 - `el`: Greek
+- `it`: Italian
 
 Find the matching key and change only the quoted translation. For example:
 
@@ -57,7 +59,7 @@ rooms_title: "Dhomat Tona",
 
 Do not change the key on the left (`rooms_title`). The key connects the translation to the correct text on the page.
 
-When adding or changing English text that has a `data-translate` attribute, update the matching key in all four language sections as well. If a translation is not ready, leave the old translation in place rather than deleting the key.
+When adding or changing English text that has a `data-translate` attribute, update the matching key in all five language sections as well, then re-run `python3 scripts/build_localized_pages.py` so the static `/sq/`, `/de/`, `/fr/`, `/el/`, and `/it/` SEO pages stay in sync. If a translation is not ready, leave the old translation in place rather than deleting the key.
 
 ## Updating an Image
 
@@ -126,9 +128,15 @@ After publishing, check the live website in a private/incognito browser window a
 
 If a published change is wrong, do not delete random files. Open the changed file's history on GitHub, find the last working version, and restore the specific change. Ask the person responsible for the repository for help if you are unsure.
 
-## Automated Checks
+## Rebuilding Localized SEO Pages & Automated Checks
 
-To run the zero-dependency unit and integrity test suite locally (verifying HTML tag balance, local assets, JSON-LD schema, `CNAME`, all 6 language dictionaries, Consent Mode v2, and language auto-selection):
+Whenever you edit `index.html` or `js/translations.js`, regenerate the static localized pages (`sq/`, `de/`, `fr/`, `el/`, `it/`) and `sitemap.xml`:
+
+```bash
+python3 scripts/build_localized_pages.py
+```
+
+To run the zero-dependency unit and integrity test suite locally (verifying HTML tag balance, local assets, JSON-LD schema, `CNAME`, all 6 locales, static localized SEO page sync, `hreflang` & `sitemap.xml`, Consent Mode v2, and language routing):
 
 ```bash
 python3 tests/run_tests.py -v

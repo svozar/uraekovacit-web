@@ -1,5 +1,7 @@
 export const translations = {
     sq: {
+        meta_title: "Ura e Kovaçit - Resort, Agroturizëm, Spa & Restorant në Voskopojë, Korçë",
+        meta_description: "Mirësevini tek Ura e Kovaçit Resort & Agroturizëm në Voskopojë, Korçë. Vila dhe dhoma me oxhak e vaskë hidromasazhi (xhakuzi), restorant bio nga sera në tryezë, masazh wellness dhe kalërim në pyjet me pisha.",
         nav_brand_fallback: "Ura e Kovaçit",
         nav_venue: "Ambienti",
         nav_restaurant: "Restoranti",
@@ -168,6 +170,8 @@ export const translations = {
         faq_a10: "Mund të kontrolloni disponueshmërinë dhe të rezervoni menjëherë online në seksionin e Rezervimeve në këtë faqe, ose të na kontaktoni drejtpërdrejt me telefon ose WhatsApp në +355 68 909 8589 apo me email në info@uraekovacit.com për një rezervim të personalizuar."
     },
     de: {
+        meta_title: "Ura e Kovaçit - Resort, Agrotourismus, Wellness & Restaurant in Voskopojë, Albanien",
+        meta_description: "Willkommen im Ura e Kovaçit Resort & Agrotourismus in Voskopojë bei Korçë, Albanien. Steinvillen und Zimmer mit Kamin und Whirlpool, Farm-to-Table-Restaurant aus eigenem Gewächshaus, Thai-Massage und Reiten im Kiefernwald.",
         nav_brand_fallback: "Ura e Kovaçit",
         nav_venue: "Anwesen",
         nav_restaurant: "Restaurant",
@@ -336,6 +340,8 @@ export const translations = {
         faq_a10: "Sie können die Verfügbarkeit im Bereich Reservierungen auf dieser Seite prüfen und sofort online buchen oder uns für eine persönliche Buchung direkt telefonisch bzw. per WhatsApp unter +355 68 909 8589 oder per E-Mail an info@uraekovacit.com kontaktieren."
     },
     fr: {
+        meta_title: "Ura e Kovaçit - Resort, Agrotourisme, Spa & Restaurant à Voskopojë, Albanie",
+        meta_description: "Bienvenue à Ura e Kovaçit Resort & Agrotourisme à Voskopojë près de Korçë, Albanie. Villas en pierre et chambres avec cheminée et jacuzzi, restaurant bio de la serre à la table, massages bien-être et équitation en forêt.",
         nav_brand_fallback: "Ura e Kovaçit",
         nav_venue: "Domaine",
         nav_restaurant: "Restaurant",
@@ -504,6 +510,8 @@ export const translations = {
         faq_a10: "Vous pouvez vérifier les disponibilités et réserver instantanément en ligne dans la section Réservations de cette page, ou nous contacter directement par téléphone ou WhatsApp au +355 68 909 8589 ou par e-mail à info@uraekovacit.com pour une réservation personnalisée."
     },
     el: {
+        meta_title: "Ura e Kovaçit - Resort, Αγροτουρισμός, Spa & Εστιατόριο στη Βοσκοποΐα (Κορυτσά)",
+        meta_description: "Καλώς ήρθατε στο Ura e Kovaçit Resort & Αγροτουρισμός στη Βοσκοποΐα Κορυτσάς, Αλβανία. Πέτρινες βίλες και δωμάτια με τζάκι και τζακούζι, farm-to-table εστιατόριο από το θερμοκήπιό μας, μασάζ ευεξίας και ιππασία στο πευκοδάσος.",
         nav_brand_fallback: "Ura e Kovaçit",
         nav_venue: "Κτήμα",
         nav_restaurant: "Εστιατόριο",
@@ -672,6 +680,8 @@ export const translations = {
         faq_a10: "Μπορείτε να ελέγξετε τη διαθεσιμότητα και να κάνετε άμεση online κράτηση στην ενότητα Κρατήσεις αυτής της σελίδας ή να επικοινωνήσετε απευθείας μαζί μας τηλεφωνικά ή μέσω WhatsApp στο +355 68 909 8589 ή με email στο info@uraekovacit.com για εξατομικευμένη κράτηση."
     },
     it: {
+        meta_title: "Ura e Kovaçit - Resort, Agriturismo, Spa & Ristorante a Voskopojë, Albania",
+        meta_description: "Benvenuti all’Ura e Kovaçit Resort & Agriturismo a Voskopojë (Coriza / Korçë), Albania. Ville in pietra e camere con camino e vasca idromassaggio, ristorante bio dalla serra alla tavola, massaggi benessere ed equitazione in pineta.",
         nav_brand_fallback: "Ura e Kovaçit",
         nav_venue: "La Tenuta",
         nav_restaurant: "Ristorante",

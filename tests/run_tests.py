@@ -23,6 +23,18 @@ INDEX_HTML = REPO_ROOT / "index.html"
 STYLES_CSS = REPO_ROOT / "css" / "styles.css"
 MAIN_JS = REPO_ROOT / "js" / "main.js"
 TRANSLATIONS_JS = REPO_ROOT / "js" / "translations.js"
+BUILD_LOCALIZED_SCRIPT = REPO_ROOT / "scripts" / "build_localized_pages.py"
+
+LOCALIZED_LANGS = ("sq", "de", "fr", "el", "it")
+EXPECTED_HREFLANG_MAP = {
+    "x-default": "https://uraekovacit.com/",
+    "en": "https://uraekovacit.com/",
+    "sq": "https://uraekovacit.com/sq/",
+    "de": "https://uraekovacit.com/de/",
+    "fr": "https://uraekovacit.com/fr/",
+    "el": "https://uraekovacit.com/el/",
+    "it": "https://uraekovacit.com/it/",
+}
 
 VOID_HTML_TAGS = {
     "area", "base", "br", "col", "embed", "hr", "img", "input",
@@ -54,15 +66,10 @@ def run_js_with_site_modules(test_js_body: str) -> str:
     translations_src = TRANSLATIONS_JS.read_text(encoding="utf-8").replace(
         "export const translations =", "const translations ="
     )
-    main_src = (
-        MAIN_JS.read_text(encoding="utf-8")
-        .replace("import { translations } from './translations.js';", "")
-        .replace("export function detectPreferredLanguage", "function detectPreferredLanguage")
-        .replace(
-            "export function shouldShowConsentBannerByRegion",
-            "function shouldShowConsentBannerByRegion",
-        )
+    main_src = MAIN_JS.read_text(encoding="utf-8").replace(
+        "import { translations } from './translations.js';", ""
     )
+    main_src = re.sub(r"\bexport\s+function\s+", "function ", main_src)
 
     preamble = """
 const __storage = new Map();
@@ -89,6 +96,7 @@ if (typeof URLSearchParams === "undefined") {
         }
         get(k) { return this._map.has(k) ? this._map.get(k) : null; }
         set(k, v) { this._map.set(String(k), String(v)); }
+        delete(k) { this._map.delete(String(k)); }
         toString() {
             const out = [];
             this._map.forEach((v, k) => out.push(encodeURIComponent(k) + "=" + encodeURIComponent(v)));
@@ -117,6 +125,7 @@ const window = {
 
 const document = {
     readyState: "loading",
+    title: "Ura e Kovaçit - Resort, Agritourism, Spa & Restaurant in Voskopojë",
     documentElement: { lang: "en" },
     body: { style: {} },
     addEventListener() {},
@@ -266,12 +275,16 @@ class DOMInspector(HTMLParser):
         self.stack.pop()
 
 
-def parse_index_html() -> DOMInspector:
+def parse_html_file(html_path: Path) -> DOMInspector:
     inspector = DOMInspector()
-    inspector.feed(INDEX_HTML.read_text(encoding="utf-8"))
+    inspector.feed(html_path.read_text(encoding="utf-8"))
     for tag, line, _ in inspector.stack:
-        inspector.errors.append(f"Line {line}: unclosed <{tag}> at end of file")
+        inspector.errors.append(f"{html_path.name} line {line}: unclosed <{tag}> at end of file")
     return inspector
+
+
+def parse_index_html() -> DOMInspector:
+    return parse_html_file(INDEX_HTML)
 
 
 class TestProductionGuardrails(unittest.TestCase):
@@ -289,8 +302,33 @@ class TestProductionGuardrails(unittest.TestCase):
         self.assertIn("Sitemap: https://uraekovacit.com/sitemap.xml", robots)
 
         tree = ET.parse(REPO_ROOT / "sitemap.xml")
-        locs = [el.text for el in tree.getroot().iter() if el.tag.endswith("loc")]
-        self.assertIn("https://uraekovacit.com/", locs)
+        root = tree.getroot()
+        ns = {
+            "sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
+            "xhtml": "http://www.w3.org/1999/xhtml",
+        }
+        url_nodes = root.findall("sm:url", ns)
+        locs = [node.findtext("sm:loc", default="", namespaces=ns) for node in url_nodes]
+        expected_locs = [
+            "https://uraekovacit.com/",
+            *[f"https://uraekovacit.com/{lang}/" for lang in LOCALIZED_LANGS],
+        ]
+        self.assertEqual(
+            locs,
+            expected_locs,
+            "sitemap.xml must list root / and all 5 localized /<lang>/ URLs",
+        )
+        for node in url_nodes:
+            alt_map = {
+                link.attrib.get("hreflang"): link.attrib.get("href")
+                for link in node.findall("xhtml:link", ns)
+                if link.attrib.get("rel") == "alternate"
+            }
+            self.assertEqual(
+                alt_map,
+                EXPECTED_HREFLANG_MAP,
+                "Every <url> in sitemap.xml must declare full reciprocal xhtml:link hreflang alternates",
+            )
 
     def test_directory_listing_guards_exist(self) -> None:
         self.assertTrue((REPO_ROOT / "img" / "index.html").exists())
@@ -307,6 +345,18 @@ class TestProductionGuardrails(unittest.TestCase):
             canonicals,
             ["https://uraekovacit.com/"],
             "index.html <head> must declare exactly one canonical URL https://uraekovacit.com/",
+        )
+        hreflangs = {
+            el["attrs"].get("hreflang"): el["attrs"].get("href")
+            for el in dom.elements
+            if el["tag"] == "link"
+            and el["attrs"].get("rel") == "alternate"
+            and el["attrs"].get("hreflang")
+        }
+        self.assertEqual(
+            hreflangs,
+            EXPECTED_HREFLANG_MAP,
+            "index.html <head> must declare full bidirectional hreflang cluster",
         )
 
     def test_custom_404_page_seo_and_root_relative_paths(self) -> None:
@@ -504,6 +554,11 @@ class TestLocalizationIntegrity(unittest.TestCase):
             const missing = [];
             for (const lang of Object.keys(translations)) {{
                 const dict = translations[lang];
+                for (const seoKey of ["meta_title", "meta_description"]) {{
+                    if (typeof dict[seoKey] !== "string" || !dict[seoKey].trim()) {{
+                        missing.push(lang + "." + seoKey);
+                    }}
+                }}
                 for (const key of htmlKeys) {{
                     const val = dict[key];
                     if (typeof val !== "string" || !val.trim()) {{
@@ -762,9 +817,201 @@ class TestJavaScriptUnitBehavior(unittest.TestCase):
             updateAnalyticsConsent(false);
             assertEq(localStorage.getItem("analytics-consent"), "rejected", "Consent rejected saved");
             const denyCall = __gtagCalls.find(c => c[0] === "consent" && c[1] === "update");
-            assertEq(denyCall[2].analytics_storage, "denied", "Declining analytics sets analytics_storage denied");
+            assertEq(
+                denyCall[2].analytics_storage,
+                "denied",
+                "Declining analytics sets analytics_storage denied"
+            );
             """
         )
+
+    def test_subpath_language_routing_and_prerendered_english_restore(self) -> None:
+        run_js_with_site_modules(
+            """
+            // 1. Subpath parsing (/sq/, /de, /el/index.html, /IT/, unsupported paths)
+            assertEq(getPathLanguage("/sq/"), "sq", "/sq/ path");
+            assertEq(getPathLanguage("/sq"), "sq", "/sq path without trailing slash");
+            assertEq(getPathLanguage("/el/index.html"), "el", "/el/index.html path");
+            assertEq(getPathLanguage("/IT/"), "it", "Case-insensitive /IT/ path");
+            assertEq(getPathLanguage("/"), null, "Root / has no subpath language");
+            assertEq(getPathLanguage("/en/"), null, "/en/ is not a localized subpath");
+            assertEq(getPathLanguage("/es/"), null, "Unsupported language subpath returns null");
+
+            // 2. Googlebot scenario: US English crawler visiting /el/ MUST render Greek, not English
+            window.location.pathname = "/el/";
+            window.location.search = "";
+            window.location.hash = "";
+            assertEq(getUrlLanguage(), "el", "getUrlLanguage resolves /el/ subpath");
+            assertEq(
+                detectPreferredLanguage({
+                    savedLang: "en",
+                    browserLocales: ["en-US"],
+                    timeZone: "America/Los_Angeles"
+                }),
+                "el",
+                "Subpath /el/ wins over US English browser/timezone and savedLang"
+            );
+
+            // 3. Explicit ?lang= overrides subpath and normalizes URL cleanly while preserving UTMs + hash
+            window.location.pathname = "/sq/";
+            window.location.search = "?utm_source=instagram&lang=it";
+            window.location.hash = "#reservations";
+            assertEq(getUrlLanguage(), "it", "?lang=it overrides /sq/ pathname");
+            updateLanguageUrl("it");
+            assertEq(
+                window.history.lastUrl,
+                "/it/?utm_source=instagram#reservations",
+                "Switching language from /sq/ moves to /it/ without ?lang= pollution while keeping UTMs + hash"
+            );
+
+            // 4. Pre-rendered /sq/ page switching back to English restores English DOM + <title> + / URL
+            window.__EN_TITLE__ = "English Base Title";
+            window.__EN_STRINGS__ = { hero_title: "Welcome in English" };
+            const heroEl = {
+                innerHTML: translations.sq.hero_title,
+                getAttribute(k) { return k === "data-translate" ? "hero_title" : null; }
+            };
+            __translatables.push(heroEl);
+            document.documentElement.lang = "sq";
+            document.title = translations.sq.meta_title;
+            captureEnglishText();
+
+            window.location.pathname = "/sq/";
+            window.location.search = "?utm_source=google";
+            window.location.hash = "";
+            setLanguage("en", { updateUrl: true, recordUsage: true, isManual: true });
+            assertEq(heroEl.innerHTML, "Welcome in English", "Restored English string from window.__EN_STRINGS__");
+            assertEq(document.title, "English Base Title", "Restored English title from window.__EN_TITLE__");
+            assertEq(window.history.lastUrl, "/?utm_source=google", "Switching to English from /sq/ targets root /");
+            """
+        )
+
+
+class TestLocalizedStaticSeoPages(unittest.TestCase):
+    def test_localized_pages_and_sitemap_in_sync_with_generator(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(BUILD_LOCALIZED_SCRIPT), "--check"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"Generated SEO pages drifted from index.html / translations.js:\n{proc.stdout}\n{proc.stderr}",
+        )
+
+    def test_each_localized_page_seo_json_ld_and_root_relative_assets(self) -> None:
+        root_html = INDEX_HTML.read_text(encoding="utf-8")
+        root_title_match = re.search(r"<title>([^<]+)</title>", root_html)
+        self.assertIsNotNone(root_title_match)
+        en_title = root_title_match.group(1)
+
+        for lang in LOCALIZED_LANGS:
+            page_path = REPO_ROOT / lang / "index.html"
+            self.assertTrue(page_path.is_file(), f"Missing localized page: {lang}/index.html")
+            raw_html = page_path.read_text(encoding="utf-8")
+            dom = parse_html_file(page_path)
+            self.assertEqual(dom.errors, [], f"{lang}/index.html HTML errors:\n" + "\n".join(dom.errors))
+
+            # 1. <html lang="<lang>">
+            html_el = next(el for el in dom.elements if el["tag"] == "html")
+            self.assertEqual(html_el["attrs"].get("lang"), lang)
+
+            # 2. Self-referencing canonical + complete 7-tag hreflang cluster
+            expected_url = f"https://uraekovacit.com/{lang}/"
+            canonicals = [
+                el["attrs"].get("href")
+                for el in dom.elements
+                if el["tag"] == "link" and el["attrs"].get("rel") == "canonical"
+            ]
+            self.assertEqual(
+                canonicals,
+                [expected_url],
+                f"{lang}/index.html must have self-referencing canonical {expected_url}",
+            )
+
+            hreflangs = {
+                el["attrs"].get("hreflang"): el["attrs"].get("href")
+                for el in dom.elements
+                if el["tag"] == "link"
+                and el["attrs"].get("rel") == "alternate"
+                and el["attrs"].get("hreflang")
+            }
+            self.assertEqual(hreflangs, EXPECTED_HREFLANG_MAP)
+
+            # 3. Localized <title>, meta description, og:url, twitter:url
+            title_match = re.search(r"<title>([^<]+)</title>", raw_html)
+            self.assertIsNotNone(title_match)
+            self.assertNotEqual(title_match.group(1), en_title, f"{lang}/index.html <title> was not localized")
+
+            og_urls = [
+                el["attrs"].get("content")
+                for el in dom.elements
+                if el["tag"] == "meta" and el["attrs"].get("property") == "og:url"
+            ]
+            self.assertEqual(og_urls, [expected_url])
+
+            # 4. Localized JSON-LD FAQPage
+            self.assertEqual(len(dom.json_ld_blocks), 1)
+            ld_data = json.loads(dom.json_ld_blocks[0])
+            faq_node = next(n for n in ld_data["@graph"] if n.get("@type") == "FAQPage")
+            self.assertEqual(faq_node.get("inLanguage"), lang)
+            self.assertEqual(len(faq_node.get("mainEntity", [])), 10)
+            self.assertNotEqual(
+                faq_node["mainEntity"][0]["name"],
+                "Where is Ura e Kovaçit located?",
+                f"{lang}/index.html FAQPage JSON-LD must be localized",
+            )
+
+            # 5. Consent Mode v2 order preserved
+            self.assertLess(
+                raw_html.find("gtag('consent', 'default'"),
+                raw_html.find("googletagmanager.com/gtag/js?id=G-2TWLF5K1JD"),
+            )
+
+            # 6. Every local asset/script/stylesheet/gallery path MUST be root-relative (/...) and exist
+            for el in dom.elements:
+                attrs = el["attrs"]
+                line = el["line"]
+                for attr_name in ("src", "href"):
+                    val = attrs.get(attr_name)
+                    if not val:
+                        continue
+                    if val.startswith("#"):
+                        if len(val) > 1:
+                            self.assertIn(
+                                val[1:],
+                                dom.ids,
+                                f"{lang}/index.html line {line}: broken anchor {val}",
+                            )
+                        continue
+                    if val.startswith(("http://", "https://", "mailto:", "tel:", "javascript:")):
+                        continue
+                    self.assertTrue(
+                        val.startswith("/"),
+                        f"{lang}/index.html line {line}: {attr_name}='{val}' must be root-relative ('/...')",
+                    )
+                    clean_rel = val.lstrip("/").split("?")[0].split("#")[0]
+                    target = REPO_ROOT / clean_rel
+                    self.assertTrue(
+                        target.is_file() and target.stat().st_size > 0,
+                        f"{lang}/index.html line {line}: missing asset {val}",
+                    )
+
+                gallery = attrs.get("data-gallery")
+                if gallery:
+                    for item in [p.strip() for p in gallery.split(",") if p.strip()]:
+                        self.assertTrue(
+                            item.startswith("/"),
+                            f"{lang}/index.html line {line}: data-gallery item '{item}' must be root-relative",
+                        )
+                        target = REPO_ROOT / item.lstrip("/")
+                        self.assertTrue(
+                            target.is_file() and target.stat().st_size > 0,
+                            f"{lang}/index.html line {line}: missing gallery asset {item}",
+                        )
 
 
 if __name__ == "__main__":
